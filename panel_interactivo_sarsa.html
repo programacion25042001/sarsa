@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>APLIAR - Visualizador Interactivo SARSA</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para las gráficas en tiempo real -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome para iconos llamativos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            900: '#4c1d95',
+                        },
+                        dark: {
+                            900: '#09090b',
+                            800: '#18181b',
+                            700: '#27272a',
+                            600: '#3f3f46',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #8b5cf6;
+        }
+        .grid-wall-right {
+            border-right: 4px solid #ef4444 !important;
+        }
+        .grid-wall-bottom {
+            border-bottom: 4px solid #ef4444 !important;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Header Navigation -->
+    <header class="border-b border-dark-700 bg-dark-900/80 backdrop-blur sticky top-0 z-50 px-4 lg:px-8 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-tr from-brand-600 to-emerald-500 p-2.5 rounded-xl shadow-lg shadow-brand-500/20">
+                    <i class="fa-solid fa-taxi text-white text-xl animate-pulse"></i>
+                </div>
+                <div>
+                    <span class="text-xs font-bold tracking-widest text-brand-500 uppercase">Equipo APLIAR</span>
+                    <h1 class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent">SARSA • Inteligencia Artificial</h1>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4 text-xs">
+                <div class="bg-dark-800 border border-dark-700 px-3 py-1.5 rounded-lg flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span class="text-zinc-400">Entorno: <strong class="text-zinc-200 font-semibold">Taxi-v4 (Gymnasium)</strong></span>
+                </div>
+                <div class="bg-dark-800 border border-dark-700 px-3 py-1.5 rounded-lg text-zinc-400">
+                    Autor: <strong class="text-brand-100 font-semibold">Y. Aguilar Ccorimanya</strong>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 lg:px-8 py-8 space-y-8">
+        
+        <!-- Hero Section -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-b from-brand-900/30 to-transparent border border-brand-500/10 p-6 md:p-10 space-y-6">
+            <div class="absolute top-0 right-0 -z-10 w-96 h-96 bg-brand-600/10 rounded-full filter blur-[100px] pointer-events-none"></div>
+            <div class="absolute bottom-0 left-0 -z-10 w-80 h-80 bg-emerald-500/5 rounded-full filter blur-[120px] pointer-events-none"></div>
+
+            <div class="max-w-3xl space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/10 text-brand-500 text-xs font-bold uppercase tracking-wider border border-brand-500/20">
+                    <i class="fa-solid fa-graduation-cap"></i> Algoritmo On-Policy de Diferencia Temporal
+                </div>
+                <h2 class="text-3xl md:text-5xl font-black tracking-tight leading-tight">
+                    State-Action-Reward-State-Action (<span class="text-brand-500">SARSA</span>)
+                </h2>
+                <p class="text-zinc-400 text-base md:text-lg leading-relaxed">
+                    Aprende la política basándose estrictamente en las acciones que el agente realmente ejecuta, incluidos sus errores de exploración. Experimenta en vivo cómo el algoritmo navega de manera conservadora y óptima el clásico problema del Taxi.
+                </p>
+            </div>
+
+            <!-- Quick Stats Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4">
+                <div class="bg-dark-800/50 border border-dark-700 p-4 rounded-2xl flex items-center gap-4">
+                    <div class="p-3 rounded-xl bg-blue-500/10 text-blue-400"><i class="fa-solid fa-clone text-xl"></i></div>
+                    <div>
+                        <div class="text-2xl font-bold font-mono">500</div>
+                        <div class="text-xs text-zinc-500">Estados Posibles</div>
+                    </div>
+                </div>
+                <div class="bg-dark-800/50 border border-dark-700 p-4 rounded-2xl flex items-center gap-4">
+                    <div class="p-3 rounded-xl bg-purple-500/10 text-purple-400"><i class="fa-solid fa-gamepad text-xl"></i></div>
+                    <div>
+                        <div class="text-2xl font-bold font-mono">6</div>
+                        <div class="text-xs text-zinc-500">Acciones Discretas</div>
+                    </div>
+                </div>
+                <div class="bg-dark-800/50 border border-dark-700 p-4 rounded-2xl flex items-center gap-4">
+                    <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-400"><i class="fa-solid fa-shield-halved text-xl"></i></div>
+                    <div>
+                        <div class="text-2xl font-bold font-mono">On-Policy</div>
+                        <div class="text-xs text-zinc-500">Tipo de Política</div>
+                    </div>
+                </div>
+                <div class="bg-dark-800/50 border border-dark-700 p-4 rounded-2xl flex items-center gap-4">
+                    <div class="p-3 rounded-xl bg-orange-500/10 text-orange-400"><i class="fa-solid fa-chart-line text-xl"></i></div>
+                    <div>
+                        <div class="text-2xl font-bold font-mono">&epsilon;-Greedy</div>
+                        <div class="text-xs text-zinc-500">Exploración</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Interactive Workspace -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Side: Interactive Simulation & Grid -->
+            <div class="lg:col-span-7 bg-dark-800 border border-dark-700 rounded-3xl p-6 flex flex-col justify-between space-y-6 shadow-2xl relative">
+                
+                <div class="flex items-center justify-between border-b border-dark-700 pb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-brand-500 animate-ping"></span>
+                        <h3 class="text-lg font-bold text-white">Simulador en Tiempo Real</h3>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btn-manual-mode" onclick="setControlMode('manual')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-700 text-zinc-300 hover:text-white transition">Manual</button>
+                        <button id="btn-agent-mode" onclick="setControlMode('agent')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white transition">Agente SARSA</button>
+                    </div>
+                </div>
+
+                <!-- Simulation Layout -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                    
+                    <!-- 5x5 Grid Board -->
+                    <div class="md:col-span-7 flex flex-col items-center">
+                        <div class="relative bg-dark-900 p-4 rounded-2xl border-2 border-dark-700 shadow-inner">
+                            <!-- Visual Coordinates (0,0) to (4,4) -->
+                            <div class="grid grid-cols-5 gap-1.5 w-64 h-64 md:w-80 md:h-80" id="taxi-grid">
+                                <!-- Generated Dynamically by JS -->
+                            </div>
+                        </div>
+                        
+                        <!-- Grid Legend -->
+                        <div class="flex flex-wrap gap-4 mt-4 justify-center text-xs text-zinc-400">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Taxi Vacío</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Taxi con Pasajero</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-blue-600 inline-block"></span> Origen (Pasajero)</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-red-600 inline-block"></span> Destino</span>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Controls & Variables -->
+                    <div class="md:col-span-5 space-y-4">
+                        <div class="bg-dark-900 rounded-xl p-4 border border-dark-700 space-y-3">
+                            <h4 class="text-xs font-bold text-zinc-400 uppercase tracking-widest border-b border-dark-700 pb-1.5">Estado del Simulador</h4>
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-zinc-500 block">Paso:</span>
+                                    <strong id="stat-steps" class="font-mono text-zinc-200">0 / 200</strong>
+                                </div>
+                                <div>
+                                    <span class="text-zinc-500 block">Episodio:</span>
+                                    <strong id="stat-episodes" class="font-mono text-zinc-200">0</strong>
+                                </div>
+                                <div>
+                                    <span class="text-zinc-500 block">Recompensa:</span>
+                                    <strong id="stat-reward" class="font-mono text-yellow-500 font-bold">0</strong>
+                                </div>
+                                <div>
+                                    <span class="text-zinc-500 block">Epsilon actual:</span>
+                                    <strong id="stat-epsilon" class="font-mono text-orange-400">1.000</strong>
+                                </div>
+                                <div class="col-span-2">
+                                    <span class="text-zinc-500 block">Estado MDP:</span>
+                                    <strong id="stat-state-id" class="font-mono text-brand-400">Cargando...</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Manual Driving panel -->
+                        <div id="panel-manual-controls" class="hidden bg-dark-900 rounded-xl p-4 border border-dark-700 space-y-3">
+                            <h4 class="text-xs font-bold text-zinc-400 uppercase tracking-widest text-center">Controles de Conducción</h4>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div></div>
+                                <button onclick="manualAction(1)" class="bg-dark-700 hover:bg-zinc-600 p-2 rounded-lg text-white" title="Norte"><i class="fa-solid fa-arrow-up"></i></button>
+                                <div></div>
+                                <button onclick="manualAction(3)" class="bg-dark-700 hover:bg-zinc-600 p-2 rounded-lg text-white" title="Oeste"><i class="fa-solid fa-arrow-left"></i></button>
+                                <button onclick="manualAction(-1)" class="bg-zinc-800 cursor-default p-2 rounded-lg text-zinc-500"><i class="fa-solid fa-circle text-xs"></i></button>
+                                <button onclick="manualAction(2)" class="bg-dark-700 hover:bg-zinc-600 p-2 rounded-lg text-white" title="Este"><i class="fa-solid fa-arrow-right"></i></button>
+                                <div></div>
+                                <button onclick="manualAction(0)" class="bg-dark-700 hover:bg-zinc-600 p-2 rounded-lg text-white" title="Sur"><i class="fa-solid fa-arrow-down"></i></button>
+                                <div></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 pt-2">
+                                <button onclick="manualAction(4)" class="bg-brand-600 hover:bg-brand-500 text-white py-1.5 px-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-sign-in"></i> Recoger (R)</button>
+                                <button onclick="manualAction(5)" class="bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 px-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-sign-out"></i> Dejar (D)</button>
+                            </div>
+                        </div>
+
+                        <!-- Agent SARSA Auto-Train panel -->
+                        <div id="panel-agent-controls" class="space-y-2">
+                            <div class="flex gap-2">
+                                <button id="btn-play" onclick="toggleAutoPlay()" class="flex-1 bg-brand-600 hover:bg-brand-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-play" id="icon-play"></i> <span id="text-play">Simular Paso</span>
+                                </button>
+                                <button onclick="trainEpisodes(100)" class="bg-dark-700 hover:bg-zinc-600 text-zinc-200 font-bold py-2 px-3 rounded-xl text-xs transition flex items-center gap-1">
+                                    <i class="fa-solid fa-bolt text-amber-400"></i> +100 Ep
+                                </button>
+                                <button onclick="trainEpisodes(1000)" class="bg-dark-700 hover:bg-zinc-600 text-zinc-200 font-bold py-2 px-3 rounded-xl text-xs transition flex items-center gap-1">
+                                    <i class="fa-solid fa-fire text-orange-500"></i> +1000 Ep
+                                </button>
+                            </div>
+                            <button onclick="resetAgent()" class="w-full bg-zinc-800/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 text-xs py-1.5 rounded-lg border border-dark-700 transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-trash-can"></i> Reiniciar Agente y Tabla Q
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Live Log Alert Area -->
+                <div class="bg-dark-900 border border-dark-700 p-3 rounded-xl flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-sm flex-shrink-0">
+                        <i class="fa-solid fa-circle-info"></i>
+                    </div>
+                    <div class="text-xs text-zinc-400 flex-grow" id="live-console">
+                        Inicializado correctamente. Activa "Simular Paso" para ver la exploración o entrena lotes de episodios para converger la Q-Table en segundos.
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Side: Hyperparameters & Graphs -->
+            <div class="lg:col-span-5 bg-dark-800 border border-dark-700 rounded-3xl p-6 flex flex-col justify-between space-y-6 shadow-2xl">
+                <div class="border-b border-dark-700 pb-4">
+                    <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-sliders text-brand-500 mr-2"></i>Ajuste de Hiperparámetros</h3>
+                </div>
+
+                <!-- Sliders for hyperparameters -->
+                <div class="space-y-4">
+                    <!-- Alpha -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-zinc-400 font-medium">Tasa de Aprendizaje (Alpha &alpha;)</span>
+                            <span class="text-brand-400 font-mono" id="val-alpha">0.10</span>
+                        </div>
+                        <input type="range" id="input-alpha" min="0.01" max="1.0" step="0.01" value="0.10" oninput="updateHyperparameter('alpha', this.value)" class="w-full accent-brand-500 h-1.5 bg-dark-900 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-[10px] text-zinc-500">Controla cuánto influye la nueva experiencia en los valores Q existentes.</span>
+                    </div>
+
+                    <!-- Gamma -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-zinc-400 font-medium">Factor de Descuento (Gamma &gamma;)</span>
+                            <span class="text-brand-400 font-mono" id="val-gamma">0.99</span>
+                        </div>
+                        <input type="range" id="input-gamma" min="0.5" max="0.999" step="0.01" value="0.99" oninput="updateHyperparameter('gamma', this.value)" class="w-full accent-brand-500 h-1.5 bg-dark-900 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-[10px] text-zinc-500">Determina el peso que el agente da a las recompensas a largo plazo.</span>
+                    </div>
+
+                    <!-- Epsilon Decay -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-zinc-400 font-medium">Decaimiento de Exploración (&epsilon;-Decay)</span>
+                            <span class="text-brand-400 font-mono" id="val-decay">0.995</span>
+                        </div>
+                        <input type="range" id="input-decay" min="0.90" max="0.999" step="0.001" value="0.995" oninput="updateHyperparameter('decay', this.value)" class="w-full accent-brand-500 h-1.5 bg-dark-900 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-[10px] text-zinc-500">Velocidad con la que el agente pasa de explorar al azar a explotar la Q-Table.</span>
+                    </div>
+                </div>
+
+                <!-- Live Convergence Graph -->
+                <div class="bg-dark-900 border border-dark-700 p-4 rounded-2xl relative h-56 flex flex-col justify-between">
+                    <span class="text-xs text-zinc-400 font-semibold mb-2 block"><i class="fa-solid fa-chart-line text-emerald-500 mr-1.5"></i>Curva de Aprendizaje (Historial de Recompensa)</span>
+                    <div class="flex-grow w-full relative">
+                        <canvas id="chart-rewards" class="w-full h-full"></canvas>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- Dynamic Information Tabs -->
+        <section class="bg-dark-800 border border-dark-700 rounded-3xl p-6 space-y-6">
+            <div class="flex flex-wrap border-b border-dark-700 gap-1" id="info-tabs">
+                <button onclick="switchTab('teoria')" id="tab-teoria" class="px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-brand-500 bg-dark-900/40 text-brand-400">
+                    <i class="fa-solid fa-book-open mr-2"></i>A. Definición & MDP
+                </button>
+                <button onclick="switchTab('balance')" id="tab-balance" class="px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
+                    <i class="fa-solid fa-balance-scale mr-2"></i>B. Exploración vs Explotación
+                </button>
+                <button onclick="switchTab('python')" id="tab-python" class="px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
+                    <i class="fa-brands fa-python mr-2"></i>C. Código Limpio Python
+                </button>
+                <button onclick="switchTab('analisis')" id="tab-analisis" class="px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
+                    <i class="fa-solid fa-magnifying-glass-chart mr-2"></i>D. Análisis de Convergencia
+                </button>
+                <button onclick="switchTab('casos')" id="tab-casos" class="px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-transparent text-zinc-400 hover:text-zinc-200">
+                    <i class="fa-solid fa-network-wired mr-2"></i>E. Casos de Uso Reales
+                </button>
+            </div>
+
+            <!-- Tab Content: Teoría -->
+            <div id="content-teoria" class="space-y-6 text-sm text-zinc-300 leading-relaxed">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-white">¿Qué es SARSA?</h4>
+                        <p>
+                            SARSA es un algoritmo de **Aprendizaje por Refuerzo tabular y On-Policy**, que se enmarca dentro de las metodologías de **Diferencia Temporal (TD)**. La principal distinción de SARSA frente a enfoques como Q-Learning es que SARSA aprende la función de valor basándose estrictamente en las acciones que el agente **realmente ejecuta**, inclusive aquellas influenciadas por su política exploratoria.
+                        </p>
+                        <p>
+                            Su nombre resume elegantemente la transición que experimenta el agente para actualizar su conocimiento:
+                            <span class="block bg-dark-900 font-mono text-zinc-300 p-3 rounded-lg text-center border border-dark-700 my-2">
+                                <strong class="text-brand-400">S</strong>tate &rarr; <strong class="text-brand-400">A</strong>ction &rarr; <strong class="text-brand-400">R</strong>eward &rarr; <strong class="text-brand-400">S</strong>tate &rarr; <strong class="text-brand-400">A</strong>ction
+                            </span>
+                            Es decir, el agente inicia en un estado, selecciona una acción, experimenta la recompensa, transiciona al nuevo estado, y **elige de forma anticipada la siguiente acción** antes de reajustar los pesos de su tabla de conocimiento.
+                        </p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-white">Ecuación Fundamental de Actualización</h4>
+                        <div class="bg-dark-900 p-4 rounded-2xl border border-dark-700 space-y-3">
+                            <div class="text-center font-mono text-emerald-400 text-sm md:text-base py-2">
+                                Q(sₜ, aₜ) &larr; Q(sₜ, aₜ) + &alpha; · [ rₜ₊₁ + &gamma; · Q(sₜ₊₁, aₜ₊₁) &minus; Q(sₜ, aₜ) ]
+                            </div>
+                            <ul class="text-xs space-y-2 text-zinc-400">
+                                <li><strong class="text-zinc-200">&alpha; (Tasa de aprendizaje):</strong> Fracción que determina en qué medida el nuevo error de diferencia temporal afecta la estimación actual.</li>
+                                <li><strong class="text-zinc-200">&gamma; (Factor de descuento):</strong> Modela la importancia de la recompensa futura versus la inmediata.</li>
+                                <li><strong class="text-zinc-200">Q(sₜ₊₁, aₜ₊₁):</strong> El valor Q de la acción **realmente seleccionada** en el siguiente paso. Esta es la esencia *On-Policy* (Q-Learning usaría el óptimo absoluto con `max`).</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MDP Components Table -->
+                <div class="pt-4">
+                    <h4 class="text-base font-bold text-white mb-3">Modelado de Taxi-v4 como un MDP</h4>
+                    <div class="overflow-x-auto border border-dark-700 rounded-xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-dark-900 text-zinc-300 text-xs uppercase tracking-wider border-b border-dark-700">
+                                    <th class="p-3">Componente</th>
+                                    <th class="p-3">Definición</th>
+                                    <th class="p-3">Detalle Operativo</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-dark-700 text-xs">
+                                <tr>
+                                    <td class="p-3 font-semibold text-white">Agente</td>
+                                    <td class="p-3">Taxi inteligente autónomo</td>
+                                    <td class="p-3 text-zinc-400">Selecciona acciones de la Q-Table mediante políticas &epsilon;-greedy.</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-white">Estado</td>
+                                    <td class="p-3">Representación del entorno actual</td>
+                                    <td class="p-3 text-zinc-400">500 estados discretos (combinaciones de posición de taxi, pasajero y destino).</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-white">Acciones</td>
+                                    <td class="p-3">Operaciones disponibles</td>
+                                    <td class="p-3 text-zinc-400">6 discretas: Moverse al Sur, Norte, Este, Oeste, Recoger, Dejar.</td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-semibold text-white">Recompensa</td>
+                                    <td class="p-3">Señal de retroalimentación escalar</td>
+                                    <td class="p-3 text-zinc-400">+20 entrega exitosa, -10 recogida/entrega incorrecta, -1 por cada paso normal.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Balance -->
+            <div id="content-balance" class="hidden space-y-6 text-sm text-zinc-300 leading-relaxed">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-white">El Dilema de Exploración vs. Explotación</h4>
+                        <p>
+                            Un agente de IA se enfrenta a un desafío constante: ¿debería **explotar** la información que ya conoce para maximizar recompensas inmediatas, o debería **explorar** nuevas zonas del entorno para descubrir políticas que puedan ser mucho mejores a largo plazo?
+                        </p>
+                        <p>
+                            SARSA resuelve esto con una política **&epsilon;-Greedy**:
+                        </p>
+                        <ul class="list-disc pl-5 space-y-2 text-zinc-400">
+                            <li>Con probabilidad <strong class="text-zinc-200">&epsilon; (épsilon)</strong>, el agente se comporta de manera aleatoria (explora).</li>
+                            <li>Con probabilidad <strong class="text-zinc-200">1 - &epsilon;</strong>, el agente selecciona la mejor acción conocida usando la Q-Table (explota).</li>
+                            <li>A medida que pasan los episodios, el valor de &epsilon; decrece dinámicamente hasta un mínimo de 0.01.</li>
+                        </ul>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h4 class="text-lg font-bold text-white">Comparativa Crítica: SARSA vs. Q-Learning</h4>
+                        <div class="bg-dark-900 border border-dark-700 rounded-xl p-4 space-y-3">
+                            <p class="text-xs text-zinc-400">
+                                La diferencia fundamental yace en el nivel de riesgo tolerado. Dado que SARSA toma en consideración la probabilidad de que el agente cometa un desliz aleatorio en la exploración, tiende a aprender rutas extremadamente **seguras** y conservadoras en lugar de las ideales pero riesgosas.
+                            </p>
+                            <div class="grid grid-cols-2 gap-4 text-xs pt-2">
+                                <div class="bg-brand-500/10 p-3 rounded-lg border border-brand-500/20">
+                                    <strong class="text-brand-400 block mb-1">SARSA (On-Policy)</strong>
+                                    Aprende la política ejecutada de forma realista. Ideal para robótica física donde los accidentes dañan hardware costoso.
+                                </div>
+                                <div class="bg-emerald-500/10 p-3 rounded-lg border border-emerald-500/20">
+                                    <strong class="text-emerald-400 block mb-1">Q-Learning (Off-Policy)</strong>
+                                    Aprende la política óptima matemática, asumiendo que nunca cometerá un error aleatorio en explotación. Ideal para entornos simulados.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Python -->
+            <div id="content-python" class="hidden space-y-4">
+                <div class="flex justify-between items-center">
+                    <h4 class="text-lg font-bold text-white">Implementación de Referencia (Gymnasium)</h4>
+                    <span class="text-xs text-zinc-500 font-mono">Compatible con Python 3 / Google Colab</span>
+                </div>
+                <p class="text-sm text-zinc-400">
+                    A continuación, se detalla el código limpio optimizado para el entrenamiento de SARSA sobre el entorno Gymnasium de Farama.
+                </p>
+                <div class="bg-dark-900 rounded-2xl border border-dark-700 overflow-hidden">
+                    <div class="bg-dark-800 border-b border-dark-700 px-4 py-2.5 flex justify-between items-center">
+                        <span class="text-xs text-zinc-400 font-mono"><i class="fa-brands fa-python text-yellow-500 mr-2"></i>sarsa_taxi_v4.py</span>
+                        <button onclick="copyCode()" class="text-xs text-zinc-400 hover:text-white flex items-center gap-1 bg-dark-700 px-2.5 py-1 rounded-md transition">
+                            <i class="fa-regular fa-copy"></i> Copiar Código
+                        </button>
+                    </div>
+                    <pre class="p-4 text-xs font-mono text-zinc-300 overflow-x-auto max-h-[400px] leading-relaxed select-all"><code id="python-code">import gymnasium as gym
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Inicialización del entorno (Taxi-v4)
+env = gym.make('Taxi-v4')
+n_states  = env.observation_space.n  # 500 estados
+n_actions = env.action_space.n       # 6 acciones
+
+# Hiperparámetros
+alpha         = 0.1
+gamma         = 0.99
+epsilon       = 1.0
+epsilon_min   = 0.01
+epsilon_decay = 0.995
+n_episodes    = 5000
+
+# Q-Table inicializada en ceros
+Q = np.zeros((n_states, n_actions))
+rewards_per_episode = []
+
+for episode in range(n_episodes):
+    state, _ = env.reset()
+    
+    # Elección inicial ε-greedy
+    if np.random.random() < epsilon:
+        action = env.action_space.sample()
+    else:
+        action = np.argmax(Q[state])
+        
+    total_reward, done = 0, False
+    while not done:
+        next_state, reward, done, _, _ = env.step(action)
+        
+        # Elección de la siguiente acción (On-Policy)
+        if np.random.random() < epsilon:
+            next_action = env.action_space.sample()
+        else:
+            next_action = np.argmax(Q[next_state])
+            
+        # Actualización de Bellman para SARSA
+        Q[state, action] += alpha * (
+            reward + gamma * Q[next_state, next_action] - Q[state, action]
+        )
+        
+        state, action = next_state, next_action
+        total_reward += reward
+        
+    epsilon = max(epsilon_min, epsilon * epsilon_decay)
+    rewards_per_episode.append(total_reward)</code></pre>
+                </div>
+            </div>
+
+            <!-- Tab Content: Análisis -->
+            <div id="content-analisis" class="hidden space-y-6 text-sm text-zinc-300 leading-relaxed">
+                <h4 class="text-lg font-bold text-white">Métricas y Comportamiento Esperado de Convergencia</h4>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-dark-900 border border-dark-700 p-4 rounded-xl space-y-2">
+                        <span class="text-brand-400 font-bold text-xs uppercase block">Fase 1: Exploración Pura</span>
+                        <h5 class="text-white font-semibold text-sm">Episodios: 0 - 500</h5>
+                        <p class="text-xs text-zinc-400">
+                            Recompensas negativas extremas (entre -200 y -800). El taxi vaga sin rumbo intentando aprender dónde están los destinos y castigando fuertemente el uso erróneo de las acciones "Recoger" o "Dejar" (-10).
+                        </p>
+                    </div>
+                    <div class="bg-dark-900 border border-dark-700 p-4 rounded-xl space-y-2">
+                        <span class="text-emerald-400 font-bold text-xs uppercase block">Fase 2: Aprendizaje Activo</span>
+                        <h5 class="text-white font-semibold text-sm">Episodios: 500 - 2000</h5>
+                        <p class="text-xs text-zinc-400">
+                            La recompensa promedio asciende marcadamente. El agente consolida rutas exitosas gracias al decaimiento rápido de epsilon, minimizando acciones inútiles.
+                        </p>
+                    </div>
+                    <div class="bg-dark-900 border border-dark-700 p-4 rounded-xl space-y-2">
+                        <span class="text-blue-400 font-bold text-xs uppercase block">Fase 3: Estabilización</span>
+                        <h5 class="text-white font-semibold text-sm">Episodios: 2000 - 5000</h5>
+                        <p class="text-xs text-zinc-400">
+                            Convergencia lograda. La recompensa promedio oscila de manera estable entre +5 y +15. El agente ejecuta trayectorias perfectas el 99% de las ocasiones.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+                    <div class="space-y-3">
+                        <h5 class="text-sm font-bold text-white">Métricas Finales Reportadas</h5>
+                        <div class="space-y-2">
+                            <div class="flex justify-between bg-dark-900 p-2.5 rounded-lg border border-dark-700 text-xs">
+                                <span class="text-zinc-400">Reward Promedio (últimos 100 ep):</span>
+                                <strong class="text-emerald-400 font-mono">7.11</strong>
+                            </div>
+                            <div class="flex justify-between bg-dark-900 p-2.5 rounded-lg border border-dark-700 text-xs">
+                                <span class="text-zinc-400">Máximo Reward Alcanzado:</span>
+                                <strong class="text-emerald-400 font-mono">+15.00</strong>
+                            </div>
+                            <div class="flex justify-between bg-dark-900 p-2.5 rounded-lg border border-dark-700 text-xs">
+                                <span class="text-zinc-400">Mínimo Reward Inicial:</span>
+                                <strong class="text-rose-400 font-mono">-20,302</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <h5 class="text-sm font-bold text-white">Top 5 de Estados con Mayor Valor Q Aprendido</h5>
+                        <div class="overflow-x-auto border border-dark-700 rounded-lg">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-dark-900 text-zinc-400 border-b border-dark-700">
+                                    <tr>
+                                        <th class="p-2">Estado</th>
+                                        <th class="p-2">Acción</th>
+                                        <th class="p-2 text-right">Valor Q</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-dark-700">
+                                    <tr>
+                                        <td class="p-2 font-mono text-zinc-200">479</td>
+                                        <td class="p-2 text-emerald-400">Dejar pasajero</td>
+                                        <td class="p-2 font-mono text-right text-emerald-400 font-bold">20.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-mono text-zinc-200">97</td>
+                                        <td class="p-2 text-emerald-400">Dejar pasajero</td>
+                                        <td class="p-2 font-mono text-right text-emerald-400 font-bold">20.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-mono text-zinc-200">16</td>
+                                        <td class="p-2 text-emerald-400">Dejar pasajero</td>
+                                        <td class="p-2 font-mono text-right text-emerald-400 font-bold">20.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-mono text-zinc-200">418</td>
+                                        <td class="p-2 text-emerald-400">Dejar pasajero</td>
+                                        <td class="p-2 font-mono text-right text-emerald-400 font-bold">20.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-2 font-mono text-zinc-200">318</td>
+                                        <td class="p-2 text-zinc-300">Sur</td>
+                                        <td class="p-2 font-mono text-right text-zinc-200">18.80</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Casos de Uso -->
+            <div id="content-casos" class="hidden space-y-6 text-sm text-zinc-300 leading-relaxed">
+                <h4 class="text-lg font-bold text-white">Casos de Uso del Mundo Real</h4>
+                <p class="text-zinc-400 text-xs">
+                    ¿Por qué preferimos algoritmos On-policy conservadores como SARSA en la industria? A continuación, se presentan escenarios críticos de despliegue real:
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-dark-900 border border-dark-700 p-5 rounded-2xl space-y-3 hover:border-brand-500/30 transition">
+                        <div class="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-robot"></i>
+                        </div>
+                        <h5 class="text-white font-bold text-sm">Robótica Móvil Física</h5>
+                        <p class="text-xs text-zinc-400 leading-relaxed">
+                            En robots industriales reales, la exploración agresiva que propone Q-Learning puede provocar colisiones catastróficas contra operadores u obstáculos físicos. SARSA penaliza proactivamente estados cercanos a zonas peligrosas reduciendo el daño al hardware.
+                        </p>
+                    </div>
+
+                    <div class="bg-dark-900 border border-dark-700 p-5 rounded-2xl space-y-3 hover:border-brand-500/30 transition">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-traffic-light"></i>
+                        </div>
+                        <h5 class="text-white font-bold text-sm">Semáforos Inteligentes</h5>
+                        <p class="text-xs text-zinc-400 leading-relaxed">
+                            Configurar las intersecciones del mundo real requiere suavidad. Un algoritmo off-policy agresivo puede causar atascos extremos imprevistos al probar combinaciones extremas, mientras que SARSA mantiene la seguridad urbana.
+                        </p>
+                    </div>
+
+                    <div class="bg-dark-900 border border-dark-700 p-5 rounded-2xl space-y-3 hover:border-brand-500/30 transition">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-user-gear"></i>
+                        </div>
+                        <h5 class="text-white font-bold text-sm">Sistemas de Recomendación</h5>
+                        <p class="text-xs text-zinc-400 leading-relaxed">
+                            Proponer contenidos o productos altamente arriesgados deteriora drásticamente la retención y experiencia de usuario final. SARSA explora progresivamente y con baja volatilidad cuidando la satisfacción de los clientes.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto border-t border-dark-700 bg-dark-900 py-6 text-center text-xs text-zinc-500 space-y-2">
+        <div>
+            Desarrollado para el Curso de <strong class="text-zinc-300">Inteligencia Artificial (2026)</strong> • Universidad Nacional de San Antonio Abad del Cusco.
+        </div>
+        <div class="text-zinc-600">
+            APLIAR Team • Integrante: Aguilar Ccorimanya Yhojan
+        </div>
+    </footer>
+
+    <!-- Interactive JS Core Engine -->
+    <script>
+        // --- 1. ENTORNO TAXI-V4 SIMPLIFICADO ---
+        // Tablero de 5x5
+        // Paredes verticales específicas del Taxi-v4:
+        // Columna 0|1 en fila 3,4.
+        // Columna 1|2 en fila 0,1,2.
+        // Columna 3|4 en fila 3,4.
+        const gridWalls = {
+            vertical: [
+                {r: 3, c: 0}, {r: 4, c: 0}, // Entre col 0 y 1
+                {r: 0, c: 1}, {r: 1, c: 1}, {r: 2, c: 1}, // Entre col 1 y 2
+                {r: 3, c: 3}, {r: 4, c: 3}  // Entre col 3 y 4
+            ]
+        };
+
+        // Coordenadas de los destinos clave
+        const locations = [
+            {r: 0, c: 0, label: 'R', color: '#ef4444'},
+            {r: 0, c: 4, label: 'G', color: '#10b981'},
+            {r: 4, c: 0, label: 'Y', color: '#f59e0b'},
+            {r: 4, c: 3, label: 'B', color: '#3b82f6'}
+        ];
+
+        // Estado del Agente
+        let taxiRow = 2;
+        let taxiCol = 2;
+        let passLoc = 0; // index de locations, o 4 para 'dentro del taxi'
+        let destLoc = 3; // index de locations
+        let steps = 0;
+        let episodeReward = 0;
+        let currentEpisode = 0;
+
+        // Variables de Control
+        let controlMode = 'agent'; // 'manual' o 'agent'
+        let isPlaying = false;
+        let intervalId = null;
+
+        // Hiperparámetros
+        let alpha = 0.1;
+        let gamma = 0.99;
+        let epsilon = 1.0;
+        let epsilonDecay = 0.995;
+        const epsilonMin = 0.01;
+
+        // Q-Table
+        // 500 estados discretos x 6 acciones
+        // Estado ID formula: (taxi_row * 5 + taxi_col) * 20 + (pass_loc * 4) + dest_loc
+        const numStates = 500;
+        const numActions = 6;
+        let Q = Array.from({length: numStates}, () => Array(numActions).fill(0));
+
+        // Historial de entrenamiento para la gráfica
+        let rewardHistory = [];
+        let episodeNumbers = [];
+        let chartInstance = null;
+
+        // Inicializar el gráfico al cargar la página
+        function initChart() {
+            const ctx = document.getElementById('chart-rewards').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: episodeNumbers,
+                    datasets: [{
+                        label: 'Recompensa acumulada',
+                        data: rewardHistory,
+                        borderColor: '#8b5cf6',
+                        backgroundColor: 'rgba(139, 92, 246, 0.1)',
+                        borderWidth: 2,
+                        pointRadius: 1,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#27272a' },
+                            ticks: { color: '#a1a1aa', font: { size: 9 } }
+                        },
+                        y: {
+                            grid: { color: '#27272a' },
+                            ticks: { color: '#a1a1aa', font: { size: 9 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Obtener ID del estado codificado
+        function encodeState(r, c, p, d) {
+            // Re-escala para encajar perfectamente con la especificación de OpenAI Gym Taxi-v4:
+            // 500 estados: ((taxi_row * 5 + taxi_col) * 5 + pass_loc) * 4 + dest_loc
+            return ((r * 5 + c) * 5 + p) * 4 + d;
+        }
+
+        // Obtener mejor acción de la Q-Table para el estado actual
+        function argmax(state) {
+            let maxVal = -Infinity;
+            let bestActions = [];
+            for (let a = 0; a < numActions; a++) {
+                if (Q[state][a] > maxVal) {
+                    maxVal = Q[state][a];
+                    bestActions = [a];
+                } else if (Q[state][a] === maxVal) {
+                    bestActions.push(a);
+                }
+            }
+            return bestActions[Math.floor(Math.random() * bestActions.length)];
+        }
+
+        // Seleccionar acción epsilon-greedy
+        function selectAction(state) {
+            if (Math.random() < epsilon) {
+                return Math.floor(Math.random() * numActions);
+            } else {
+                return argmax(state);
+            }
+        }
+
+        // Renderizar el tablero de 5x5 en el HTML
+        function renderGrid() {
+            const gridContainer = document.getElementById('taxi-grid');
+            gridContainer.innerHTML = '';
+
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = "relative bg-dark-800 rounded-lg flex items-center justify-center font-bold text-sm transition-all border border-dark-700/50";
+
+                    // Marcar paredes a la derecha de esta celda
+                    const hasWallRight = gridWalls.vertical.some(w => w.r === r && w.c === c);
+                    if (hasWallRight) {
+                        cell.classList.add('grid-wall-right');
+                    }
+
+                    // Identificar si la celda es un Destino Clave (R, G, Y, B)
+                    const locIndex = locations.findIndex(l => l.r === r && l.c === c);
+                    if (locIndex !== -1) {
+                        const target = locations[locIndex];
+                        cell.style.backgroundColor = target.color + '22'; // 15% opacidad
+                        cell.style.borderColor = target.color + '66';
+                        
+                        // Si el pasajero está aquí y no en el taxi
+                        if (passLoc === locIndex) {
+                            const badge = document.createElement('span');
+                            badge.className = "absolute top-1 left-1 text-[9px] bg-blue-600 text-white px-1 rounded-sm";
+                            badge.innerText = "Pasajero";
+                            cell.appendChild(badge);
+                        }
+                        
+                        // Destino
+                        if (destLoc === locIndex) {
+                            const badge = document.createElement('span');
+                            badge.className = "absolute bottom-1 right-1 text-[9px] bg-red-600 text-white px-1 rounded-sm";
+                            badge.innerText = "Destino";
+                            cell.appendChild(badge);
+                        }
+
+                        const label = document.createElement('span');
+                        label.className = "text-zinc-500 font-extrabold text-xs";
+                        label.innerText = target.label;
+                        cell.appendChild(label);
+                    }
+
+                    // Renderizar taxi si está en esta celda
+                    if (taxiRow === r && taxiCol === c) {
+                        const taxiEl = document.createElement('div');
+                        taxiEl.className = `w-8 h-8 rounded-full flex items-center justify-center shadow-lg transition-transform scale-110 z-10 ${passLoc === 4 ? 'bg-emerald-500 text-white' : 'bg-amber-400 text-dark-900'}`;
+                        taxiEl.innerHTML = `<i class="fa-solid fa-taxi"></i>`;
+                        cell.appendChild(taxiEl);
+                    }
+
+                    gridContainer.appendChild(cell);
+                }
+            }
+
+            // Actualizar estadísticas de texto
+            document.getElementById('stat-steps').innerText = `${steps} / 200`;
+            document.getElementById('stat-episodes').innerText = currentEpisode;
+            document.getElementById('stat-reward').innerText = episodeReward;
+            document.getElementById('stat-epsilon').innerText = epsilon.toFixed(3);
+            document.getElementById('stat-state-id').innerText = `ID: ${encodeState(taxiRow, taxiCol, passLoc, destLoc)}`;
+        }
+
+        // Ejecutar acción y retornar el siguiente estado y recompensa
+        function stepEnvironment(action) {
+            let nextR = taxiRow;
+            let nextC = taxiCol;
+            let nextP = passLoc;
+            let reward = -1;
+            let done = false;
+
+            // 0: Sur, 1: Norte, 2: Este, 3: Oeste, 4: Recoger, 5: Dejar
+            switch (action) {
+                case 0: // Sur
+                    if (taxiRow < 4) nextR++;
+                    break;
+                case 1: // Norte
+                    if (taxiRow > 0) nextR--;
+                    break;
+                case 2: // Este
+                    // Verificar pared a la derecha
+                    const wallE = gridWalls.vertical.some(w => w.r === taxiRow && w.c === taxiCol);
+                    if (taxiCol < 4 && !wallE) nextC++;
+                    break;
+                case 3: // Oeste
+                    // Verificar pared a la izquierda (derecha de la celda vecina)
+                    const wallW = gridWalls.vertical.some(w => w.r === taxiRow && w.c === (taxiCol - 1));
+                    if (taxiCol > 0 && !wallW) nextC--;
+                    break;
+                case 4: // Recoger (Pickup)
+                    // Taxi debe estar vacío (passLoc != 4) y sobre la ubicación correcta del pasajero
+                    if (passLoc !== 4) {
+                        const currentLocIndex = locations.findIndex(l => l.r === taxiRow && l.c === taxiCol);
+                        if (currentLocIndex === passLoc) {
+                            nextP = 4; // Pasajero dentro
+                            reward = -1; // En Taxi-v4 es -1
+                            writeConsole("¡Pasajero recogido con éxito! Rumbo al destino.");
+                        } else {
+                            reward = -10; // Penalización ilegal
+                            writeConsole("Error: Intento fallido de recoger al pasajero.", "rose-400");
+                        }
+                    } else {
+                        reward = -10;
+                        writeConsole("Error: El pasajero ya está dentro del taxi.", "rose-400");
+                    }
+                    break;
+                case 5: // Dejar (Dropoff)
+                    // Taxi debe tener al pasajero y estar en la ubicación de destino
+                    if (passLoc === 4) {
+                        const currentLocIndex = locations.findIndex(l => l.r === taxiRow && l.c === taxiCol);
+                        if (currentLocIndex === destLoc) {
+                            nextP = destLoc; // Pasajero dejado en destino
+                            reward = 20; // Éxito
+                            done = true;
+                            writeConsole("¡Éxito! Pasajero entregado en su destino. +20 Puntos.", "emerald-400");
+                        } else {
+                            // Dejado en lugar incorrecto
+                            nextP = currentLocIndex !== -1 ? currentLocIndex : 4; // Si se baja en otra parada clave
+                            reward = -10;
+                            writeConsole("Error: Pasajero dejado en ubicación incorrecta.", "rose-400");
+                        }
+                    } else {
+                        reward = -10;
+                        writeConsole("Error: Intento de dejar sin pasajero abordo.", "rose-400");
+                    }
+                    break;
+            }
+
+            taxiRow = nextR;
+            taxiCol = nextC;
+            passLoc = nextP;
+
+            steps++;
+            episodeReward += reward;
+
+            if (steps >= 200) {
+                done = true;
+                writeConsole("Límite de 200 pasos alcanzado. Reiniciando episodio.", "yellow-500");
+            }
+
+            return { reward, done };
+        }
+
+        // Reiniciar las posiciones del entorno al azar
+        function resetEnvironment() {
+            taxiRow = Math.floor(Math.random() * 5);
+            taxiCol = Math.floor(Math.random() * 5);
+            
+            // Pasajero en uno de los 4 paraderos (0 a 3)
+            passLoc = Math.floor(Math.random() * 4);
+            
+            // Destino diferente al origen del pasajero
+            do {
+                destLoc = Math.floor(Math.random() * 4);
+            } while (destLoc === passLoc);
+
+            steps = 0;
+            episodeReward = 0;
+            renderGrid();
+        }
+
+        // --- 2. CONTROLES Y SELECCIÓN DE MODO ---
+        function setControlMode(mode) {
+            controlMode = mode;
+            document.getElementById('btn-manual-mode').className = mode === 'manual' 
+                ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white transition"
+                : "px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-700 text-zinc-300 hover:text-white transition";
+            
+            document.getElementById('btn-agent-mode').className = mode === 'agent'
+                ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 text-white transition"
+                : "px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-700 text-zinc-300 hover:text-white transition";
+
+            if (mode === 'manual') {
+                document.getElementById('panel-manual-controls').classList.remove('hidden');
+                document.getElementById('panel-agent-controls').classList.add('hidden');
+                if (isPlaying) toggleAutoPlay();
+            } else {
+                document.getElementById('panel-manual-controls').classList.add('hidden');
+                document.getElementById('panel-agent-controls').classList.remove('hidden');
+            }
+        }
+
+        // Manejar conducción manual
+        function manualAction(action) {
+            if (action === -1) return;
+            const { reward, done } = stepEnvironment(action);
+            if (done) {
+                setTimeout(() => {
+                    writeConsole("Reiniciando entorno para el nuevo viaje...");
+                    resetEnvironment();
+                }, 1500);
+            }
+            renderGrid();
+        }
+
+        // --- 3. ALGORITMO SARSA DESPLEGADO EN JS ---
+        let currentS = null;
+        let currentA = null;
+
+        function runSarsaStep() {
+            if (currentS === null) {
+                currentS = encodeState(taxiRow, taxiCol, passLoc, destLoc);
+                currentA = selectAction(currentS);
+            }
+
+            // Realizar acción en el entorno
+            const state = currentS;
+            const action = currentA;
+            const { reward, done } = stepEnvironment(action);
+
+            const nextS = encodeState(taxiRow, taxiCol, passLoc, destLoc);
+            const nextA = selectAction(nextS);
+
+            // Fórmula SARSA de Diferencia Temporal
+            Q[state][action] += alpha * (reward + gamma * Q[nextS][nextA] - Q[state][action]);
+
+            if (done) {
+                // Al finalizar el episodio, decaer el epsilon
+                epsilon = Math.max(epsilonMin, epsilon * epsilonDecay);
+                currentEpisode++;
+                
+                // Actualizar gráfica
+                rewardHistory.push(episodeReward);
+                episodeNumbers.push(currentEpisode);
+                if (rewardHistory.length > 50) {
+                    rewardHistory.shift();
+                    episodeNumbers.shift();
+                }
+                updateChart();
+
+                // Preparar nuevo estado
+                currentS = null;
+                currentA = null;
+                resetEnvironment();
+            } else {
+                currentS = nextS;
+                currentA = nextA;
+            }
+
+            renderGrid();
+        }
+
+        // Entrenar velozmente por lotes en segundo plano (No renderiza el tablero hasta el final)
+        function trainEpisodes(num) {
+            if (isPlaying) toggleAutoPlay();
+            writeConsole(`Entrenando ${num} episodios de forma acelerada...`);
+
+            // Desplegar barra de carga rápida en consola
+            let localEpisodes = 0;
+            
+            for (let ep = 0; ep < num; ep++) {
+                // Reiniciar entorno para entrenamiento libre
+                let r = Math.floor(Math.random() * 5);
+                let c = Math.floor(Math.random() * 5);
+                let p = Math.floor(Math.random() * 4);
+                let d;
+                do { d = Math.floor(Math.random() * 4); } while (d === p);
+
+                let s = ((r * 5 + c) * 5 + p) * 4 + d;
+                
+                // Elección inicial
+                let a;
+                if (Math.random() < epsilon) {
+                    a = Math.floor(Math.random() * numActions);
+                } else {
+                    let maxVal = -Infinity;
+                    let bestActions = [];
+                    for (let actionIdx = 0; actionIdx < numActions; actionIdx++) {
+                        if (Q[s][actionIdx] > maxVal) {
+                            maxVal = Q[s][actionIdx];
+                            bestActions = [actionIdx];
+                        } else if (Q[s][actionIdx] === maxVal) {
+                            bestActions.push(actionIdx);
+                        }
+                    }
+                    a = bestActions[Math.floor(Math.random() * bestActions.length)];
+                }
+
+                let totalR = 0;
+                let stepsCounter = 0;
+                let done = false;
+
+                while (!done && stepsCounter < 200) {
+                    let nextR = r;
+                    let nextC = c;
+                    let nextP = p;
+                    let reward = -1;
+
+                    switch (a) {
+                        case 0: if (r < 4) nextR++; break;
+                        case 1: if (r > 0) nextR--; break;
+                        case 2: 
+                            const wallE = gridWalls.vertical.some(w => w.r === r && w.c === c);
+                            if (c < 4 && !wallE) nextC++; 
+                            break;
+                        case 3: 
+                            const wallW = gridWalls.vertical.some(w => w.r === r && w.c === (c - 1));
+                            if (c > 0 && !wallW) nextC--; 
+                            break;
+                        case 4: 
+                            if (p !== 4) {
+                                const currLoc = locations.findIndex(l => l.r === r && l.c === c);
+                                if (currLoc === p) { nextP = 4; reward = -1; } else { reward = -10; }
+                            } else { reward = -10; }
+                            break;
+                        case 5: 
+                            if (p === 4) {
+                                const currLoc = locations.findIndex(l => l.r === r && l.c === c);
+                                if (currLoc === d) { nextP = d; reward = 20; done = true; } else { nextP = currLoc !== -1 ? currLoc : 4; reward = -10; }
+                            } else { reward = -10; }
+                            break;
+                    }
+
+                    totalR += reward;
+                    stepsCounter++;
+
+                    const nextS = ((nextR * 5 + nextC) * 5 + nextP) * 4 + d;
+                    
+                    // Elegir siguiente acción (SARSA On-Policy)
+                    let nextA;
+                    if (Math.random() < epsilon) {
+                        nextA = Math.floor(Math.random() * numActions);
+                    } else {
+                        let maxVal = -Infinity;
+                        let bestActions = [];
+                        for (let actionIdx = 0; actionIdx < numActions; actionIdx++) {
+                            if (Q[nextS][actionIdx] > maxVal) {
+                                maxVal = Q[nextS][actionIdx];
+                                bestActions = [actionIdx];
+                            } else if (Q[nextS][actionIdx] === maxVal) {
+                                bestActions.push(actionIdx);
+                            }
+                        }
+                        nextA = bestActions[Math.floor(Math.random() * bestActions.length)];
+                    }
+
+                    // Actualizar Bellman
+                    Q[s][a] += alpha * (reward + gamma * Q[nextS][nextA] - Q[s][a]);
+
+                    s = nextS;
+                    a = nextA;
+                    r = nextR;
+                    c = nextC;
+                    p = nextP;
+                }
+
+                epsilon = Math.max(epsilonMin, epsilon * epsilonDecay);
+                currentEpisode++;
+                
+                rewardHistory.push(totalR);
+                episodeNumbers.push(currentEpisode);
+            }
+
+            // Recortar historial para la visualización fluida de los últimos 100
+            if (rewardHistory.length > 100) {
+                rewardHistory = rewardHistory.slice(rewardHistory.length - 100);
+                episodeNumbers = episodeNumbers.slice(episodeNumbers.length - 100);
+            }
+
+            updateChart();
+            resetEnvironment();
+            writeConsole(`¡Lote completado! Episodios totales entrenados: ${currentEpisode}. Epsilon bajó a ${epsilon.toFixed(3)}.`, "emerald-400");
+        }
+
+        // --- 4. CONFIGURACIÓN DE AUDIO / INTERFACES / COMPLEMENTOS ---
+        function toggleAutoPlay() {
+            isPlaying = !isPlaying;
+            const btn = document.getElementById('btn-play');
+            const icon = document.getElementById('icon-play');
+            const txt = document.getElementById('text-play');
+
+            if (isPlaying) {
+                btn.className = "flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-2";
+                icon.className = "fa-solid fa-pause";
+                txt.innerText = "Pausar Simulador";
+                intervalId = setInterval(runSarsaStep, 80); // Velocidad de paso
+            } else {
+                btn.className = "flex-1 bg-brand-600 hover:bg-brand-500 text-white font-bold py-2 px-3 rounded-xl text-xs transition flex items-center justify-center gap-2";
+                icon.className = "fa-solid fa-play";
+                txt.innerText = "Simular Paso";
+                clearInterval(intervalId);
+            }
+        }
+
+        function resetAgent() {
+            if (isPlaying) toggleAutoPlay();
+            Q = Array.from({length: numStates}, () => Array(numActions).fill(0));
+            epsilon = 1.0;
+            currentEpisode = 0;
+            rewardHistory = [];
+            episodeNumbers = [];
+            updateChart();
+            resetEnvironment();
+            writeConsole("Tabla Q y métricas restauradas a cero. Agente listo para re-entrenar.", "yellow-500");
+        }
+
+        function updateChart() {
+            if (chartInstance) {
+                chartInstance.data.labels = episodeNumbers;
+                chartInstance.data.datasets[0].data = rewardHistory;
+                chartInstance.update();
+            }
+        }
+
+        function writeConsole(msg, textColorClass = "zinc-400") {
+            const el = document.getElementById('live-console');
+            el.className = `text-xs font-semibold text-${textColorClass} flex-grow`;
+            el.innerText = msg;
+        }
+
+        function updateHyperparameter(param, val) {
+            if (param === 'alpha') {
+                alpha = parseFloat(val);
+                document.getElementById('val-alpha').innerText = alpha.toFixed(2);
+            } else if (param === 'gamma') {
+                gamma = parseFloat(val);
+                document.getElementById('val-gamma').innerText = gamma.toFixed(2);
+            } else if (param === 'decay') {
+                epsilonDecay = parseFloat(val);
+                document.getElementById('val-decay').innerText = epsilonDecay.toFixed(3);
+            }
+        }
+
+        // Navegación de pestañas teóricas
+        function switchTab(tabId) {
+            // Desactivar pestañas de la interfaz
+            const tabs = ['teoria', 'balance', 'python', 'analisis', 'casos'];
+            tabs.forEach(t => {
+                const tabBtn = document.getElementById(`tab-${t}`);
+                const tabCont = document.getElementById(`content-${t}`);
+                
+                if (t === tabId) {
+                    tabBtn.className = "px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-brand-500 bg-dark-900/40 text-brand-400";
+                    tabCont.classList.remove('hidden');
+                } else {
+                    tabBtn.className = "px-5 py-3 text-sm font-semibold rounded-t-xl transition border-b-2 border-transparent text-zinc-400 hover:text-zinc-200";
+                    tabCont.classList.add('hidden');
+                }
+            });
+        }
+
+        function copyCode() {
+            const code = document.getElementById('python-code').innerText;
+            // Clipboard fallback según requerimientos del entorno
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            
+            writeConsole("¡Código Python copiado al portapapeles!", "emerald-400");
+        }
+
+        // Lanzamiento automático en la carga del DOM
+        window.onload = function() {
+            resetEnvironment();
+            initChart();
+        }
+    </script>
+</body>
+</html>
